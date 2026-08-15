@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>BA Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/bachat/css/style.css?v=38" />
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+</head>
+<body>
+
+<div id="bgLayer"></div>
+
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+      <span class="brand-text">BA Chat</span>
+    </div>
+    <div class="nav-chat-info" id="navChatInfo">
+      <img class="nav-chat-avatar" id="navChatAvatar" alt="" />
+      <div class="nav-chat-title">
+        <div class="nav-chat-name" id="navChatName"></div>
+        <div class="nav-chat-sub" id="navChatSub"></div>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <div class="user-info" id="userInfo" style="display:none">
+        <span class="user-avatar" id="userAvatar">U</span>
+        <span class="user-name" id="userName"></span>
+        <button class="logout-btn" onclick="logout()" title="退出"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button>
+      </div>
+      <button class="login-btn" id="loginBtn" onclick="redirectLogin()" style="display:none">登录</button>
+      <button class="login-btn" id="registerBtn" onclick="redirectRegister()" style="display:none">注册</button>
+      <button class="icon-btn" title="对话记录" onclick="openChatFiles()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></button>
+      <button class="icon-btn" title="自定义角色" onclick="openCustomRoleModal()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+      <button class="icon-btn primary" title="API 设置" onclick="toggleApiPanel()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button>
+      <button class="icon-btn" title="切换主题" onclick="toggleTheme()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <button class="icon-btn" id="menuToggle" title="菜单"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <aside id="sidebar">
+      <div class="search-bar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" class="search-input" id="contactSearch" placeholder="搜索学生..." oninput="filterContacts()" />
+      </div>
+      <section class="contact-list" id="cards"></section>
+    </aside>
+
+    <section id="chatArea">
+      <div class="chat-placeholder">
+        <div class="placeholder-icon"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <h3>选择一位学生开始聊天</h3>
+        <p class="ph-desk">点击左侧学生卡片</p>
+        <p class="ph-mobile">点击右上角「☰」查看学生</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="boot-screen" id="bootScreen">
+  <div class="boot-container">
+    <div class="boot-logo">
+      <svg width="80" height="80" viewBox="0 0 100 100" fill="none">
+        <circle cx="50" cy="50" r="40" stroke="currentColor" stroke-width="3" stroke-dasharray="251.2" stroke-dashoffset="251.2"><animate attributeName="stroke-dashoffset" values="251.2;0" dur="2s" fill="freeze" /></circle>
+        <path d="M30 50 L45 65 L70 35" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="100" stroke-dashoffset="100"><animate attributeName="stroke-dashoffset" values="100;0" begin="0.8s" dur="1s" fill="freeze" /></path>
+      </svg>
+    </div>
+    <div class="boot-title">SHITTIM CHEST OS</div>
+    <div class="boot-subtitle">SYSTEM VERSION 1.0.0 // SCHALE CONNECTED</div>
+    <div class="boot-loader"><div class="boot-progress"></div></div>
+    <div class="boot-status" id="bootStatus">INITIALIZING MEMORIES...</div>
+  </div>
+</div>
+
+<div class="chat-overlay" id="chatOverlay">
+  <div class="chat-header">
+    <button class="chat-back" onclick="closeChat()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+    <img class="chat-avatar" id="chatAvatar" alt="" />
+    <div class="chat-title">
+      <div class="chat-name" id="chatName"></div>
+      <div class="chat-sub" id="chatSub"></div>
+    </div>
+    <div class="chat-header-end">
+      <div class="api-status" id="apiStatus" title="API 连接状态"><span class="status-dot"></span><span id="apiStatusText">未测试</span></div>
+      <div class="msg-count-badge" id="chatContext" title="消息数" onclick="showContextDetail()"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span id="chatContextText">0</span></div>
+    </div>
+    <div class="chat-actions">
+      <button class="chat-action-btn" title="导出图片" onclick="exportChatAsImage()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
+      <button class="chat-action-btn" title="撤回" onclick="undoLastTurn()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>
+      <button class="chat-action-btn" title="对话设置" onclick="toggleChatSettings()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="6" r="1.5" fill="currentColor"/><circle cx="16" cy="12" r="1.5" fill="currentColor"/><circle cx="10" cy="18" r="1.5" fill="currentColor"/></svg></button>
+      <div class="chat-more-wrap">
+        <button class="chat-action-btn" title="更多" onclick="toggleChatMenu(event)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+        <div class="chat-menu" id="chatMenu">
+          <button class="chat-menu-item" onclick="saveChat()">保存对话</button>
+          <button class="chat-menu-item" onclick="clearChat()">清空对话</button>
+          <button class="chat-menu-item" onclick="exportChat()">导出 JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chat-settings-bar" id="chatSettings">
+    <div class="cs-row cs-model-row">
+      <div class="nav-model-wrapper" id="navModelWrapper">
+        <button class="nav-model-trigger" id="navModelTrigger" onclick="toggleNavModelDropdown(event)">
+          <span class="nav-model-text" id="navModelText">载入中...</span>
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="nav-model-dropdown" id="navModelDropdown"></div>
+      </div>
+    </div>
+    <div class="cs-row"><label>温度 <span class="cs-val" id="csTempVal">0.8</span></label><input type="range" id="csTemp" min="0" max="2" step="0.1" value="0.8" oninput="saveChatSetting('temp',this.value);document.getElementById('csTempVal').textContent=this.value" /></div>
+    <div class="cs-row"><label>好感度 <span class="cs-val" id="csAffinityVal">50</span></label><input type="range" id="csAffinity" min="1" max="100" step="1" value="50" oninput="saveChatSetting('affinity',parseInt(this.value));document.getElementById('csAffinityVal').textContent=this.value" /></div>
+    <div class="cs-row"><label>想象力 <span class="cs-val" id="csImagineVal">1</span></label><input type="range" id="csImagine" min="1" max="100" step="1" value="1" oninput="saveChatSetting('imagination',parseInt(this.value));document.getElementById('csImagineVal').textContent=this.value" /></div>
+    <div class="cs-row"><label>输出字数</label><div class="cs-word-select"><span class="cs-word-opt" data-v="0" onclick="selectOutputWords(0)">不限</span><span class="cs-word-opt" data-v="10" onclick="selectOutputWords(10)">10</span><span class="cs-word-opt" data-v="25" onclick="selectOutputWords(25)">25</span></div></div>
+    <div class="cs-row"><label>动作描写</label><div class="toggle-track active" id="csActionToggle" onclick="toggleActionDesc()" role="switch" aria-checked="true"></div></div>
+  </div>
+
+  <div class="chat-body">
+    <div class="chat-messages" id="chatMessages"></div>
+  </div>
+
+  <div class="chat-footer">
+    <div class="image-gen-area" id="imageGenArea" style="display:none">
+      <div class="gen-model-row"><span class="gen-model-label">模型：</span><div class="gen-model-options" id="genModelOptions"></div></div>
+      <div class="gen-preview" id="genPreview" onclick="openGenImageFull()"><div class="gen-placeholder">🎨 点击「生成」按钮</div></div>
+      <div class="gen-actions">
+        <div class="gen-size-select">
+          <span class="gen-size-opt active" data-s="1024x1024" onclick="selectGenSize('1024x1024')">1:1</span>
+          <span class="gen-size-opt" data-s="1024x1792" onclick="selectGenSize('1024x1792')">9:16</span>
+          <span class="gen-size-opt" data-s="1792x1024" onclick="selectGenSize('1792x1024')">16:9</span>
+        </div>
+        <button class="gen-go-btn" id="genGoBtn" onclick="startImageGen()">✨ 生成</button>
+      </div>
+    </div>
+    <div class="chat-input-row">
+      <textarea class="chat-input" id="chatInput" placeholder="输入消息..." rows="1" oninput="autoResize(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+      <button class="gen-img-btn" id="genImgBtn" onclick="toggleImageGen()" title="生成图片">🎨</button>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="发送"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
+      <button class="stop-btn" id="stopBtn" onclick="stopGeneration()" title="停止" style="display:none"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></button>
+    </div>
+    <div class="chat-hint">Enter 发送 · Shift+Enter 换行</div>
+  </div>
+</div>
+
+<aside class="api-panel" id="apiPanel">
+  <div class="panel-header"><h3>设置</h3><button class="close-btn" onclick="toggleApiPanel()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+  <div class="panel-tabs">
+    <button class="panel-tab active" data-tab="account" onclick="switchPanelTab('account')">账号</button>
+    <button class="panel-tab" data-tab="personalize" onclick="switchPanelTab('personalize')">个性化</button>
+    <button class="panel-tab" data-tab="chat" onclick="switchPanelTab('chat')">对话设置</button>
+  </div>
+  <div class="panel-body">
+    <div class="tab-content active" id="tab-account">
+      <div class="platform-section" id="platformSection">
+        <div class="platform-status" id="platformStatus">
+          <div class="platform-info">
+            <div class="platform-label">平台账号</div>
+            <div class="platform-desc" id="platformDesc">未登录</div>
+          </div>
+          <button class="platform-btn" id="platformBtn" onclick="redirectLogin()">登录</button>
+        </div>
+        <div class="quota-list" id="quotaList" style="display:none">
+          <div class="quota-row">
+            <span class="quota-label">套餐</span><span class="quota-val" id="quotaPlan">--</span>
+          </div>
+          <div class="quota-row">
+            <span class="quota-label">已用额度</span><span class="quota-val" id="quotaUsed">--</span>
+          </div>
+          <div class="quota-row">
+            <span class="quota-label">总额度</span><span class="quota-val" id="quotaTotal">--</span>
+          </div>
+          <div class="quota-bar"><div class="quota-bar-fill" id="quotaBar"></div></div>
+          <div class="quota-row">
+            <span class="quota-label">账户余额</span><span class="quota-val" id="quotaBalance">--</span>
+          </div>
+        </div>
+        <div class="platform-links" id="platformLinks" style="display:none">
+          <button class="toolbar-btn" onclick="redirectBilling()">订阅管理</button>
+          <button class="toolbar-btn" onclick="logout()">退出登录</button>
+        </div>
+      </div>
+      <div class="mode-select" id="modeSelect">
+        <div class="mode-option" data-mode="platform" onclick="selectMode('platform')">
+          <span>使用平台模型</span><span class="mode-circle"></span>
+        </div>
+        <div class="mode-option" data-mode="thirdparty" onclick="selectMode('thirdparty')">
+          <span>使用第三方模型</span><span class="mode-circle"></span>
+        </div>
+        <div class="thirdparty-config" id="thirdpartyConfig" style="display:none">
+          <div class="thirdparty-summary" id="thirdpartySummary">未配置</div>
+          <button class="save-btn secondary" onclick="openThirdPartyConfig()">配置</button>
+        </div>
+      </div>
+    </div>
+    <div class="tab-content" id="tab-personalize">
+      <div class="field"><label>背景图片 URL</label><input type="text" id="bgUrlInput" placeholder="https://..." onkeydown="if(event.key==='Enter')applyBackground()" /></div>
+      <div class="field"><label>或上传本地图片</label><input type="file" id="bgFileInput" accept="image/*" onchange="handleBgUpload(this)" /></div>
+      <button class="save-btn secondary" onclick="applyBackground()">应用背景</button>
+      <button class="save-btn secondary" onclick="resetBackground()">恢复默认</button>
+    </div>
+    <div class="tab-content" id="tab-chat">
+      <p class="panel-hint" style="text-align:center;padding:24px 0;margin:0;">对话设置即将上线</p>
+    </div>
+  </div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="chatFilesModal" onclick="if(event.target===this)closeChatFiles()">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>对话记录</h3>
+      <button class="close-btn" onclick="closeChatFiles()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-toolbar">
+      <div class="search-bar flex-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" class="search-input" id="chatSearchInput" placeholder="搜索对话..." oninput="filterChatFiles()" />
+      </div>
+      <button class="toolbar-btn" onclick="exportAllChats()">导出</button>
+      <button class="toolbar-btn" onclick="document.getElementById('importFileInput').click()">导入</button>
+    </div>
+    <div class="modal-body" id="chatFilesBody"></div>
+  </div>
+</div>
+<input type="file" id="importFileInput" accept=".json,application/json" style="display:none" onchange="importChatsFromFile(this)" />
+
+<div class="modal-overlay" id="nameModal" onclick="if(event.target===this)closeNameModal()">
+  <div class="dialog">
+    <h3 id="nameModalTitle">保存对话</h3>
+    <p class="dialog-sub" id="nameModalSub">为聊天记录起个名字</p>
+    <input type="text" id="nameInput" placeholder="如：星野的午睡时间" maxlength="40" onkeydown="if(event.key==='Enter')confirmSaveName()" />
+    <div class="dialog-actions">
+      <button class="btn-cancel" onclick="closeNameModal()">取消</button>
+      <button class="btn-primary" onclick="confirmSaveName()">保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="customRoleModal" onclick="if(event.target===this)closeCustomRoleModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>自定义角色</h3>
+      <button class="close-btn" onclick="closeCustomRoleModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="field"><label>角色名</label><input type="text" id="customName" placeholder="姓名" /></div>
+      <div class="field-row">
+        <div class="field flex-1"><label>学校</label><input type="text" id="customSchool" placeholder="所属学校" /></div>
+        <div class="field flex-1"><label>身份</label><input type="text" id="customRole" placeholder="职务" /></div>
+      </div>
+      <div class="field"><label>头像链接</label><input type="text" id="customImage" placeholder="头像图片 URL（可选）" /></div>
+      <div class="field"><label>人设</label><textarea id="customPersona" placeholder="详细描述角色性格、背景、回应风格..." rows="5"></textarea></div>
+      <button class="btn-primary" style="width:100%;" onclick="saveCustomStudent()">添加角色</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="thirdPartyModal" onclick="if(event.target===this)closeThirdPartyModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>第三方模型配置</h3>
+      <button class="close-btn" onclick="closeThirdPartyModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="tp-provider-list" id="tpProviderList"></div>
+      <div class="field"><label>API 密钥</label><input type="password" id="tpApiKey" placeholder="sk-..." /></div>
+      <div class="field"><label>模型（多个用逗号分隔）</label><input type="text" id="tpModel" placeholder="deepseek-chat,deepseek-reasoner" /></div>
+      <button class="btn-primary" style="width:100%;" onclick="saveThirdPartyConfig()">保存配置</button>
+    </div>
+  </div>
+</div>
+
+<script src="/bachat/js/characters.js?v=8"></script>
+<script src="/bachat/js/app.js?v=41"></script>
+</body>
+</html>
