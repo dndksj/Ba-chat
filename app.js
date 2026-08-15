@@ -110,9 +110,86 @@ async function initAuth() {
       migrateChatsToServer();
       await loadCustomStudentsIntoChars();
       renderCards();
+      bindInvite();
     }
   }
   updateAuthUI();
+}
+
+function captureInviteCode() {
+  try {
+    const u = new URL(location.href);
+    const code = u.searchParams.get("invite");
+    if (code && /^[a-z0-9]+$/i.test(code)) {
+      localStorage.setItem("ba_invite", code);
+      history.replaceState(null, "", u.pathname + u.hash);
+    }
+  } catch (e) {}
+}
+
+async function bindInvite() {
+  const code = localStorage.getItem("ba_invite");
+  if (!code || !currentAccessToken) return;
+  try {
+    const res = await fetch("/api/ba/invite/bind", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: currentAccessToken, code })
+    });
+    if (res.ok) {
+      const d = await res.json();
+      if (d.bound) console.log("[promo] invite bound");
+      localStorage.removeItem("ba_invite");
+    }
+  } catch (e) {}
+}
+
+async function openPromoPlan() {
+  const m = document.getElementById("promoModal");
+  if (m) m.classList.add("open");
+  await loadPromoData();
+}
+function closePromoModal() {
+  const m = document.getElementById("promoModal");
+  if (m) m.classList.remove("open");
+}
+async function loadPromoData() {
+  if (!currentAccessToken) return;
+  try {
+    const res = await fetch("/api/ba/invite/me?accessToken=" + encodeURIComponent(currentAccessToken));
+    if (!res.ok) return;
+    const d = await res.json();
+    if (!d.enabled) {
+      document.getElementById("promoTip").textContent = "推广计划暂未开放";
+      document.getElementById("promoLink").value = "";
+      document.getElementById("promoRecords").innerHTML = '<div class="promo-empty">暂无记录</div>';
+      return;
+    }
+    document.getElementById("promoInvited").textContent = d.invitedCount || 0;
+    document.getElementById("promoRewarded").textContent = d.rewardedCount || 0;
+    document.getElementById("promoTotal").textContent = "¥" + (d.rewardsTotalRmb || 0);
+    document.getElementById("promoPerInvite").textContent = d.rewardPerInviteRmb || 0;
+    const linkEl = document.getElementById("promoLink");
+    if (linkEl) linkEl.value = d.inviteLink || "";
+    const recs = d.records || [];
+    const rb = document.getElementById("promoRecords");
+    if (rb) {
+      if (recs.length === 0) rb.innerHTML = '<div class="promo-empty">暂无奖励记录</div>';
+      else rb.innerHTML = recs.map(r => {
+        const rmb = ((r.amountUsd || 0) * 7.2).toFixed(2);
+        const statusTxt = r.status === "success" ? '<span class="promo-tag ok">已到账</span>' : '<span class="promo-tag fail">失败</span>';
+        const dt = new Date((r.ts||0)*1000).toLocaleString("zh-CN");
+        return '<div class="promo-record">' + statusTxt + '<span class="promo-record-amt">+¥' + escapeHtml(rmb) + '</span><span class="promo-record-time">' + escapeHtml(dt) + '</span></div>';
+      }).join("");
+    }
+  } catch (e) { console.log("[promo] load error", e); }
+}
+function copyPromoLink() {
+  const el = document.getElementById("promoLink");
+  if (!el || !el.value) { toast("无链接可复制", "error"); return; }
+  navigator.clipboard.writeText(el.value).then(() => toast("邀请链接已复制", "success")).catch(() => {
+    el.select(); document.execCommand("copy"); toast("已复制", "success");
+  });
 }
 
 async function findProject() {
@@ -375,6 +452,13 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
+function safeUrl(u) {
+  if (!u) return "";
+  const s = String(u).trim();
+  if (/^(https?:|data:image\/|\.|\/)/i.test(s)) return s;
+  return "";
+}
+
 function pad(n) { return String(n).padStart(2, "0"); }
 
 function genUniqueId() {
@@ -584,10 +668,10 @@ function renderCards() {
         if (fileCount > 0) preview = `${fileCount} 份对话记录`;
         return `
           <div class="contact-item" onclick="openChat(${c.id})">
-            <img class="contact-avatar" src="${c.image}" alt="${c.zh}" loading="lazy" onerror="this.style.opacity=0.2" />
+            <img class="contact-avatar" src="${escapeHtml(safeUrl(c.image))}" alt="${escapeHtml(c.zh)}" loading="lazy" onerror="this.style.opacity=0.2" />
             <div class="contact-info">
-              <div class="contact-name">${c.zh}</div>
-              <div class="contact-preview">${preview}</div>
+              <div class="contact-name">${escapeHtml(c.zh)}</div>
+              <div class="contact-preview">${escapeHtml(preview)}</div>
             </div>
             ${fileCount > 0 ? `<span class="contact-badge">${fileCount}</span>` : ''}
           </div>
@@ -631,7 +715,7 @@ function openChat(charId) {
 function updateChatSub(c, fileMeta) {
   const sub = document.getElementById("chatSub");
   if (!sub) return;
-  const base = `${c.school} · ${c.role}`;
+  const base = `${escapeHtml(c.school)} · ${escapeHtml(c.role)}`;
   let tag = "";
   if (fileMeta) {
     tag = `<br><span class="chat-current" title="${escapeHtml(fileMeta.name)}"><svg class="icon-svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg> ${escapeHtml(fileMeta.name)}</span>`;
@@ -716,7 +800,7 @@ function renderChatMessages() {
         <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
         </svg>
-        <h3>与 ${c.zh} 的对话</h3>
+        <h3>与 ${escapeHtml(c.zh)} 的对话</h3>
         <p>可以随便输入...</p>
         <p style="margin-top:14px;font-size:11px;opacity:0.6;">发送消息开始对话 · 聊天记录自动保存</p>
       </div>
@@ -849,12 +933,12 @@ function renderMessage(m, char, idx) {
   const isUser = m.role === "user";
   const avatar = isUser
     ? `<div class="msg-avatar user-avatar">老</div>`
-    : `<img class="msg-avatar" src="${char.image}" alt="" decoding="async" />`;
+    : `<img class="msg-avatar" src="${escapeHtml(safeUrl(char.image))}" alt="" decoding="async" />`;
   const actions = renderMessageActions(idx, isUser);
   const bubbleContent = m.loading ? `<div class="msg-loading"><span>正在输出</span><div class="dots"><span></span><span></span><span></span></div></div>` : (isUser ? escapeHtml(m.content) : renderMarkdown(m.content));
   const bubbleClass = isUser ? "msg-bubble" : m.type === "dialogue" ? "msg-bubble markdown-body dialogue" : "msg-bubble markdown-body";
   const tsHtml = m.ts ? formatTimestamp(m.ts) : "";
-  const senderName = !isUser ? `<div class="msg-sender-name">${char.zh}</div>` : "";
+  const senderName = !isUser ? `<div class="msg-sender-name">${escapeHtml(char.zh)}</div>` : "";
   return `
     <div class="msg ${isUser ? 'user' : 'ai'}" id="msg-${idx}">
       ${!isUser ? avatar : ''}
@@ -1013,6 +1097,8 @@ function loadChatSettings() {
     el.classList.toggle("active", parseInt(el.dataset.v) === words);
   });
   if (atEl) { atEl.classList.toggle("active", action); atEl.setAttribute("aria-checked", action); }
+  const qrEl = document.getElementById("csQuickReplyToggle");
+  if (qrEl) { const qr = cfg.chatQuickReply !== false; qrEl.classList.toggle("active", qr); qrEl.setAttribute("aria-checked", qr); }
 }
 function saveChatSetting(key, val) {
   const cfg = getConfig();
@@ -1036,6 +1122,64 @@ function toggleActionDesc() {
   saveConfig(cfg);
   el.classList.toggle("active");
   el.setAttribute("aria-checked", !now);
+}
+function toggleQuickReply() {
+  const el = document.getElementById("csQuickReplyToggle");
+  if (!el) return;
+  const now = el.classList.contains("active");
+  const cfg = getConfig();
+  cfg.chatQuickReply = !now;
+  saveConfig(cfg);
+  el.classList.toggle("active");
+  el.setAttribute("aria-checked", !now);
+  if (now) hideQuickReplies();
+}
+function quickReplyEnabled() {
+  return getConfig().chatQuickReply !== false;
+}
+function hideQuickReplies() {
+  const bar = document.getElementById("quickReplyBar");
+  if (bar) { bar.innerHTML = ""; bar.style.display = "none"; }
+}
+function fillQuickReply(text) {
+  const inp = document.getElementById("chatInput");
+  if (!inp) return;
+  inp.value = text;
+  inp.focus();
+  autoResize(inp);
+  hideQuickReplies();
+}
+async function loadQuickReplies(c) {
+  if (!quickReplyEnabled() || !currentAccessToken) { hideQuickReplies(); return; }
+  const cfg = getConfig();
+  const model = cfg.deeixModel || deeixModels[0]?.platformModelName || "gemini-3.5-flash";
+  const thirdParty = cfg.chatMode === "thirdparty" ? getThirdPartyConfig() : null;
+  const settings = {
+    affinity: cfg.chatAffinity ?? 50,
+    imagination: cfg.chatImagination ?? 50,
+    wordLimit: cfg.chatOutputWords || 0,
+    actionDesc: cfg.chatActionDesc !== false,
+  };
+  let msgs = [];
+  const ctx = currentChatMessages.filter(m => m.role !== "system");
+  if (ctx.length > 0) msgs = ctx.slice(-6).map(m => ({ role: m.role, content: m.content }));
+  const body = {
+    accessToken: currentAccessToken, characterId: currentCharId,
+    messages: msgs, model, settings,
+  };
+  try {
+    const res = await fetch("/api/ba/suggest", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    if (!res.ok) { hideQuickReplies(); return; }
+    const d = await res.json();
+    const list = d.suggestions || [];
+    if (!list.length) { hideQuickReplies(); return; }
+    const bar = document.getElementById("quickReplyBar");
+    if (!bar) return;
+    bar.innerHTML = list.map(s => `<button class="quick-reply-chip" onclick="fillQuickReply('${escapeHtml(s).replace(/'/g, "\\'")}')">${escapeHtml(s)}</button>`).join("");
+    bar.style.display = "flex";
+  } catch (e) { hideQuickReplies(); }
 }
 
 let genImgSize = "1024x1024";
@@ -1074,7 +1218,7 @@ function loadImageGenModels() {
   }
   if (!genImgModel) genImgModel = imgModels[0].platformModelName;
   container.innerHTML = imgModels.map(m =>
-    `<span class="gen-model-opt ${m.platformModelName === genImgModel ? 'active' : ''}" onclick="selectGenModel('${m.platformModelName}')">${m.vendor ? m.vendor + ' ' : ''}${m.platformModelName}</span>`
+    `<span class="gen-model-opt ${m.platformModelName === genImgModel ? 'active' : ''}" onclick="selectGenModel('${escapeHtml(m.platformModelName)}')">${m.vendor ? escapeHtml(m.vendor) + ' ' : ''}${escapeHtml(m.platformModelName)}</span>`
   ).join("");
 }
 
@@ -1150,7 +1294,7 @@ async function startImageGen() {
           }
           if (imageUrl) {
             preview.classList.add("has-image");
-            preview.innerHTML = `<img src="${imageUrl}" alt="generated" />`;
+            preview.innerHTML = `<img src="${escapeHtml(safeUrl(imageUrl))}" alt="generated" />`;
             btn.disabled = false;
           }
         } catch {}
@@ -1190,7 +1334,8 @@ async function sendMessage() {
   const c = CHARACTERS.find(x => x.id === currentCharId);
   if (!c) return;
   input.value = "";
-  input.style.height = "40px";
+  input.style.height = "44px";
+  hideQuickReplies();
   currentChatMessages.push({ role: "user", content: text, ts: Date.now() });
   renderChatMessages();
   await generateAIResponse(c);
@@ -1222,7 +1367,7 @@ async function generateAIResponse(c, opts = {}) {
       freeRateLimit.timestamps.push(now);
     }
     url = "/api/ba-deeix";
-    payload = { characterId: currentCharId, convId: deeixConvId, projectID: BA_PROJECT_ID, accessToken: currentAccessToken, model, messages: null, settings: null, maxOutput, temperature };
+    payload = { characterId: currentCharId, accessToken: currentAccessToken, model, messages: null, settings: null, maxOutput, temperature };
   }
 
   let msgs = [];
@@ -1282,13 +1427,7 @@ async function generateAIResponse(c, opts = {}) {
           let j;
           if (t.startsWith("data:")) { const p = t.slice(5).trim(); if (p === "[DONE]") continue; j = JSON.parse(p); }
           else j = JSON.parse(t);
-          if (j.type === "conv" && j.convId) {
-            deeixConvId = j.convId;
-            const convMap = JSON.parse(localStorage.getItem("ba_deeix_conv_map") || "{}");
-            convMap[baConvId + "_" + currentCharId] = j.convId;
-            localStorage.setItem("ba_deeix_conv_map", JSON.stringify(convMap));
-          }
-          else if (j.type === "delta" || j.type === "message") { const text = j.delta || j.content; if (text) { fullText += text; streamer.update(fullText); } }
+          if (j.type === "delta" || j.type === "message") { const text = j.delta || j.content; if (text) { fullText += text; streamer.update(fullText); } }
           else if (j.type === "done" || j.done || j.type === "completed") { streamFinished = true; }
           else if (j.type === "error" || j.error) {
             let m = j.errorMsg || j.errorCode || j.error || "未知错误";
@@ -1312,6 +1451,7 @@ async function generateAIResponse(c, opts = {}) {
       streamer.finalize(fullText);
       saveChatDraft(currentCharId, currentChatMessages);
     }
+    loadQuickReplies(c).catch(() => {});
   } catch (err) {
     if (err.name === "AbortError") {
       streamer.finalize(fullText || "[已停止]");
@@ -1366,10 +1506,10 @@ function renderChatFiles() {
     const c = CHARACTERS.find(x => x.id === f.charId);
     return `
       <div class="chat-file">
-        <img class="chat-file-icon" src="${c?.image || ''}" alt="" onerror="this.style.opacity=0.2" />
+        <img class="chat-file-icon" src="${escapeHtml(safeUrl(c?.image || ''))}" alt="" onerror="this.style.opacity=0.2" />
         <div class="chat-file-info">
           <div class="name">${escapeHtml(f.name)}</div>
-          <div class="meta">${f.charName || '未知'} · ${f.msgCount} 条消息 · ${new Date(f.ts).toLocaleDateString()}</div>
+          <div class="meta">${escapeHtml(f.charName || '未知')} · ${f.msgCount} 条消息 · ${new Date(f.ts).toLocaleDateString()}</div>
         </div>
         <button class="file-action-btn" onclick="loadChatFile('${f.id}')">打开</button>
         <button class="file-action-btn danger" onclick="deleteChatFile('${f.id}')">删除</button>
@@ -1702,6 +1842,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }, 300);
   initAuth();
+  captureInviteCode();
   const ni = document.getElementById("navChatInfo");
   if (ni) ni.style.display = "none";
 });
@@ -1725,9 +1866,9 @@ function initQuickModelSelect() {
     const pName = THIRD_PARTY_PRESETS[thirdParty.provider]?.name || thirdParty.provider;
     const models = getThirdPartyModels(thirdParty);
     const activeModel = thirdParty.model || models[0] || "";
-    displayText = pName + " · " + (activeModel || "默认");
+    displayText = escapeHtml(pName) + " · " + escapeHtml(activeModel || "默认");
     itemsHtml = models.map(m =>
-      `<div class="nav-model-item ${m === activeModel ? 'active' : ''}" onclick="switchThirdPartyModel('${m.replace(/'/g, "\\'")}')">${svgChip}${m}</div>`
+      `<div class="nav-model-item ${m === activeModel ? 'active' : ''}" onclick="switchThirdPartyModel('${escapeHtml(m).replace(/'/g, "\\'")}')">${svgChip}<span class="nav-model-name">${escapeHtml(m)}</span></div>`
     ).join("");
     itemsHtml += `
       <div class="nav-model-item" onclick="openThirdPartyConfig()">${svgGear}配置</div>
@@ -1751,11 +1892,11 @@ function initQuickModelSelect() {
       if (m.pricing?.isFree) badge = " <span class='price-badge free'>免费</span>";
       else if (m.pricing?.mode === "call") badge = " <span class='price-badge paid'>$" + (m.pricing.callUSDPerCall || 0).toFixed(2) + "/次</span>";
       else if (m.pricing?.mode === "token") badge = " <span class='price-badge paid'>$" + (m.pricing.inputUSDPerMTokens || 0).toFixed(2) + "/M</span>";
-      const vendor = m.vendor ? `<span class='vendor-badge'>${m.vendor}</span> ` : "";
+      const vendor = m.vendor ? `<span class='vendor-badge'>${escapeHtml(m.vendor)}</span> ` : "";
 
       itemsHtml += `
-        <div class="nav-model-item ${isSelected ? 'active' : ''}" onclick="selectNavModel('deeix:${name}')">
-          ${vendor}${name}${badge}
+        <div class="nav-model-item ${isSelected ? 'active' : ''}" onclick="selectNavModel('deeix:${escapeHtml(name)}')">
+          ${vendor}<span class="nav-model-name">${escapeHtml(name)}</span>${badge}
         </div>
       `;
     });
@@ -1763,7 +1904,7 @@ function initQuickModelSelect() {
     itemsHtml = `<div class="nav-model-item">请先登录平台账号</div>`;
   }
 
-  textEl.innerHTML = svgCloud + '<span>' + displayText + '</span>';
+  textEl.innerHTML = svgCloud + '<span>' + escapeHtml(displayText) + '</span>';
   dropdown.innerHTML = itemsHtml;
 }
 
@@ -1935,7 +2076,7 @@ function undoLastTurn() {
 
 function autoResize(el) {
   el.style.height = "auto";
-  el.style.height = Math.min(el.scrollHeight, 140) + "px";
+  el.style.height = Math.min(el.scrollHeight, 120) + "px";
 }
 
 setupViewportHandler();

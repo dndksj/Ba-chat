@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700;900&family=Zen+Maru+Gothic:wght@400;500;700;900&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/bachat/css/style.css?v=38" />
+<link rel="stylesheet" href="/bachat/css/style.css?v=4" />
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
@@ -94,7 +94,6 @@
     </div>
     <div class="chat-actions">
       <button class="chat-action-btn" title="导出图片" onclick="exportChatAsImage()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></button>
-      <button class="chat-action-btn" title="撤回" onclick="undoLastTurn()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg></button>
       <button class="chat-action-btn" title="对话设置" onclick="toggleChatSettings()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="8" cy="6" r="1.5" fill="currentColor"/><circle cx="16" cy="12" r="1.5" fill="currentColor"/><circle cx="10" cy="18" r="1.5" fill="currentColor"/></svg></button>
       <div class="chat-more-wrap">
         <button class="chat-action-btn" title="更多" onclick="toggleChatMenu(event)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
@@ -129,6 +128,7 @@
   </div>
 
   <div class="chat-footer">
+    <div class="quick-reply-bar" id="quickReplyBar" style="display:none"></div>
     <div class="image-gen-area" id="imageGenArea" style="display:none">
       <div class="gen-model-row"><span class="gen-model-label">模型：</span><div class="gen-model-options" id="genModelOptions"></div></div>
       <div class="gen-preview" id="genPreview" onclick="openGenImageFull()"><div class="gen-placeholder">🎨 点击「生成」按钮</div></div>
@@ -184,6 +184,7 @@
           </div>
         </div>
         <div class="platform-links" id="platformLinks" style="display:none">
+          <button class="toolbar-btn" onclick="openPromoPlan()">推广计划</button>
           <button class="toolbar-btn" onclick="redirectBilling()">订阅管理</button>
           <button class="toolbar-btn" onclick="logout()">退出登录</button>
         </div>
@@ -208,9 +209,14 @@
       <button class="save-btn secondary" onclick="resetBackground()">恢复默认</button>
     </div>
     <div class="tab-content" id="tab-chat">
-      <p class="panel-hint" style="text-align:center;padding:24px 0;margin:0;">对话设置即将上线</p>
+      <div class="cs-row" style="justify-content:space-between;align-items:center;">
+        <label style="margin:0;">快捷回复</label>
+        <div class="toggle-track active" id="csQuickReplyToggle" onclick="toggleQuickReply()" role="switch" aria-checked="true"></div>
+      </div>
+      <p class="panel-hint" style="font-size:11px;color:var(--ink-light);margin:8px 0 0;line-height:1.5;">每次角色回复后自动生成 3 条建议回复，点击即可填入输入框。关闭后不再显示。</p>
     </div>
   </div>
+</div>
 </aside>
 
 <div class="toast" id="toast"></div>
@@ -280,7 +286,27 @@
   </div>
 </div>
 
-<script src="/bachat/js/characters.js?v=8"></script>
-<script src="/bachat/js/app.js?v=41"></script>
+<div class="modal-overlay" id="promoModal" onclick="if(event.target===this)closePromoModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>推广计划</h3>
+      <button class="close-btn" onclick="closePromoModal()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="modal-body" id="promoBody">
+      <div class="promo-stat-row">
+        <div class="promo-stat"><span class="promo-stat-num" id="promoInvited">0</span><span class="promo-stat-label">已邀请</span></div>
+        <div class="promo-stat"><span class="promo-stat-num" id="promoRewarded">0</span><span class="promo-stat-label">已奖励</span></div>
+        <div class="promo-stat"><span class="promo-stat-num" id="promoTotal">¥0</span><span class="promo-stat-label">累计奖励</span></div>
+      </div>
+      <div class="field"><label>邀请链接</label><div class="promo-link-row"><input type="text" id="promoLink" readonly /><button class="btn-primary" onclick="copyPromoLink()">复制</button></div></div>
+      <div class="promo-tip" id="promoTip">每成功邀请一位好友完成首次对话，奖励 ¥<span id="promoPerInvite">0.5</span>（自动到账账户余额）</div>
+      <div class="promo-records-title">奖励记录</div>
+      <div class="promo-records" id="promoRecords"></div>
+    </div>
+  </div>
+</div>
+
+<script src="/bachat/js/characters.js?v=1"></script>
+<script src="/bachat/js/app.js?v=4"></script>
 </body>
 </html>
